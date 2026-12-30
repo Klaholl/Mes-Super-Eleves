@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using System.Text.Json;
 
 namespace GestionClasse;
@@ -25,28 +26,75 @@ public class Stockage
         File.Move(_fichier + ".tmp", _fichier, overwrite: true);
     }
 
-    // Crée la classe, ou ajoute seulement les nouveaux élèves si elle existe déjà
-    public Classe Importer(List<Classe> classes, string json)
+    // 1re étape : comparer le fichier à l'existant, sans rien modifier
+    public Import Analyser(List<Classe> classes, string json)
     {
         var importee = JsonSerializer.Deserialize<Classe>(json, Options);
         if (importee is null || string.IsNullOrWhiteSpace(importee.Nom))
             throw new JsonException("Ce fichier ne contient pas de classe.");
 
-        var existante = classes.FirstOrDefault(c => c.Nom == importee.Nom);
-        if (existante is null)
+        var existante = classes.FirstOrDefault(c => Cle(c.Nom) == Cle(importee.Nom));
+        var import = new Import(importee, existante);
+        if (existante is null) return import;
+
+        var restants = existante.Eleves.ToList(); // élèves pas encore retrouvés
+        var aChercher = new List<Eleve>();
+
+        // Correspondances exactes d'abord
+        foreach (var recu in importee.Eleves)
         {
-            classes.Add(existante = importee);
+            var connu = restants.FirstOrDefault(e => e.TexteOriginal == recu.TexteOriginal);
+            if (connu is null) aChercher.Add(recu);
+            else Associer(connu, recu);
         }
-        else
+        // Puis même nom et prénom, sans tenir compte des accents, majuscules et tirets
+        foreach (var recu in aChercher)
         {
-            foreach (var eleve in importee.Eleves)
-            {
-                var connu = existante.Eleves.FirstOrDefault(e => e.TexteOriginal == eleve.TexteOriginal);
-                if (connu is null) existante.Eleves.Add(eleve);
-                else connu.Photo = eleve.Photo ?? connu.Photo; // vos corrections sont conservées
-            }
+            var connu = restants.FirstOrDefault(e => Cle(e.Nom + e.Prenom) == Cle(recu.Nom + recu.Prenom));
+            if (connu is null) import.Nouveaux.Add(recu);
+            else Associer(connu, recu);
         }
-        Enregistrer(classes);
-        return existante;
+        import.Absents.AddRange(restants);
+        return import;
+
+        void Associer(Eleve connu, Eleve recu)
+        {
+            restants.Remove(connu);
+            var photoChangee = recu.Photo is not null && recu.Photo != connu.Photo;
+            if (photoChangee || recu.TexteOriginal != connu.TexteOriginal)
+                import.Modifies.Add((connu, recu));
+        }
     }
+
+    // 2e étape : appliquer, après confirmation. Genre, identifiant et plans sont conservés.
+    public Classe Appliquer(List<Classe> classes, Import import)
+    {
+        var classe = import.Existante ?? import.Importee;
+        if (import.Existante is null) classes.Add(classe);
+
+        foreach (var (connu, recu) in import.Modifies)
+        {
+            connu.Photo = recu.Photo ?? connu.Photo;
+            // Le nom n'est remplacé que s'il a changé dans Pronote
+            if (connu.TexteOriginal != recu.TexteOriginal)
+                (connu.Nom, connu.Prenom, connu.TexteOriginal) = (recu.Nom, recu.Prenom, recu.TexteOriginal);
+        }
+        classe.Eleves.AddRange(import.Nouveaux);
+        Enregistrer(classes);
+        return classe;
+    }
+
+    // "Léa-Marie" et "LEA MARIE" donnent la même clé
+    private static string Cle(string texte) => new(texte
+        .Normalize(NormalizationForm.FormD)
+        .Where(char.IsLetterOrDigit) // retire aussi les accents, séparés par FormD
+        .Select(char.ToLowerInvariant)
+        .ToArray());
+}
+
+public record Import(Classe Importee, Classe? Existante)
+{
+    public List<Eleve> Nouveaux { get; } = new();
+    public List<(Eleve Connu, Eleve Recu)> Modifies { get; } = new();
+    public List<Eleve> Absents { get; } = new();
 }

@@ -4,7 +4,7 @@
 <header>
     @if (classes.Count > 0)
     {
-        <select value="@choisie?.Nom" @onchange="Choisir" disabled="@edition">
+        <select value="@choisie?.Nom" @onchange="Choisir" disabled="@(edition || enAttente is not null)">
             @foreach (var niveau in Classe.Niveaux)
             {
                 var groupe = classes.Where(c => c.Niveau == niveau).OrderBy(c => c.Nom).ToList();
@@ -21,7 +21,10 @@
         </select>
     }
 
-    @if (!edition)
+    @if (enAttente is not null)
+    {
+    }
+    else if (!edition)
     {
         <label>Importer un JSON <InputFile OnChange="Importer" accept=".json" /></label>
         @if (choisie is not null)
@@ -48,7 +51,22 @@
 
 <p role="status">@message</p>
 
-@if (choisie is null)
+@if (enAttente is { Existante: not null })
+{
+    <section class="confirmation">
+        <h3>Voulez-vous mettre à jour la classe @enAttente.Existante.Nom ?</h3>
+        <p>Nouveaux : @enAttente.Nouveaux.Count @Noms(enAttente.Nouveaux)</p>
+        <p>Modifiés : @enAttente.Modifies.Count @Noms(enAttente.Modifies.Select(m => m.Recu))</p>
+        <p>Absents du fichier (conservés) : @enAttente.Absents.Count @Noms(enAttente.Absents)</p>
+        <button @onclick="Confirmer">Mettre à jour</button>
+        <button @onclick="() => enAttente = null">Annuler</button>
+    </section>
+}
+
+@if (enAttente is not null)
+{
+}
+else if (choisie is null)
 {
     <p>Importez le fichier JSON d’une classe pour commencer.</p>
 }
@@ -88,6 +106,25 @@ else
     private bool edition;
     private bool vuePlan;
     private string message = "";
+    private Import? enAttente;
+
+    private static string Noms(IEnumerable<Eleve> eleves) =>
+        eleves.Any() ? $"({string.Join(", ", eleves.Select(e => e.Afficher(FormatNom.PrenomNom)))})" : "";
+
+    private void Confirmer()
+    {
+        try
+        {
+            choisie = Stockage.Appliquer(classes, enAttente!);
+            message = $"Classe {choisie.Nom} enregistrée.";
+        }
+        catch (Exception ex)
+        {
+            Recharger(choisie?.Nom);
+            message = $"Enregistrement impossible : {ex.Message}";
+        }
+        enAttente = null;
+    }
 
     protected override void OnInitialized() => Recharger();
 
@@ -105,8 +142,10 @@ else
         try
         {
             using var lecteur = new StreamReader(e.File.OpenReadStream(maxAllowedSize: 50_000_000));
-            choisie = Stockage.Importer(classes, await lecteur.ReadToEndAsync());
-            message = $"Classe {choisie.Nom} importée.";
+            message = "";
+            enAttente = Stockage.Analyser(classes, await lecteur.ReadToEndAsync());
+            if (enAttente.Existante is null) Confirmer(); // nouvelle classe : import direct
+            else choisie = enAttente.Existante;
         }
         catch (Exception ex)
         {
