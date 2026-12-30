@@ -1,0 +1,131 @@
+@using System.IO
+@inject Stockage Stockage
+
+<header>
+    @if (classes.Count > 0)
+    {
+        <select value="@choisie?.Nom" @onchange="Choisir" disabled="@edition">
+            @foreach (var niveau in Classe.Niveaux)
+            {
+                var groupe = classes.Where(c => c.Niveau == niveau).OrderBy(c => c.Nom).ToList();
+                if (groupe.Count > 0)
+                {
+                    <optgroup label="@niveau">
+                        @foreach (var c in groupe)
+                        {
+                            <option value="@c.Nom">@c.Nom</option>
+                        }
+                    </optgroup>
+                }
+            }
+        </select>
+    }
+
+    @if (!edition)
+    {
+        <label>Importer un JSON <InputFile OnChange="Importer" accept=".json" /></label>
+        @if (choisie is not null)
+        {
+            <button @onclick="() => { edition = true; vuePlan = false; }">Modifier</button>
+            <button @onclick="() => vuePlan = !vuePlan">@(vuePlan ? "Voir la liste" : "Plans de classe")</button>
+        }
+    }
+    else
+    {
+        <button @onclick="Enregistrer">Enregistrer</button>
+        <button @onclick="Annuler">Annuler</button>
+        <label>
+            Niveau
+            <select @bind="choisie!.Niveau">
+                @foreach (var n in Classe.Niveaux)
+                {
+                    <option value="@n">@n</option>
+                }
+            </select>
+        </label>
+    }
+</header>
+
+<p role="status">@message</p>
+
+@if (choisie is null)
+{
+    <p>Importez le fichier JSON d’une classe pour commencer.</p>
+}
+else if (vuePlan)
+{
+    <PlanDeClasse @key="choisie" Classe="choisie" Sauver="() => Stockage.Enregistrer(classes)" />
+}
+else
+{
+    <ul>
+        @foreach (var eleve in choisie.Eleves.OrderBy(e => e.TexteOriginal))
+        {
+            <li @key="eleve" class="@eleve.Genre">
+                <img src="@eleve.Photo" alt="Photo de @eleve.NomCourt" />
+                @if (edition)
+                {
+                    <input @bind="eleve.Prenom" aria-label="Prénom" />
+                    <input @bind="eleve.Nom" aria-label="Nom" />
+                    <select @bind="eleve.Genre" aria-label="Genre">
+                        <option value="@Genre.NonPrecise">Non précisé</option>
+                        <option value="@Genre.Fille">Fille</option>
+                        <option value="@Genre.Garcon">Garçon</option>
+                    </select>
+                }
+                else
+                {
+                    <span>@eleve.NomCourt</span>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private List<Classe> classes = new();
+    private Classe? choisie;
+    private bool edition;
+    private bool vuePlan;
+    private string message = "";
+
+    protected override void OnInitialized() => Recharger();
+
+    private void Recharger(string? nom = null)
+    {
+        classes = Stockage.Charger();
+        choisie = classes.FirstOrDefault(c => c.Nom == nom) ?? classes.FirstOrDefault();
+    }
+
+    private void Choisir(ChangeEventArgs e) =>
+        choisie = classes.FirstOrDefault(c => c.Nom == (string?)e.Value);
+
+    private async Task Importer(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using var lecteur = new StreamReader(e.File.OpenReadStream(maxAllowedSize: 50_000_000));
+            choisie = Stockage.Importer(classes, await lecteur.ReadToEndAsync());
+            message = $"Classe {choisie.Nom} importée.";
+        }
+        catch (Exception ex)
+        {
+            Recharger(choisie?.Nom);
+            message = $"Import impossible : {ex.Message}";
+        }
+    }
+
+    private void Enregistrer()
+    {
+        Stockage.Enregistrer(classes);
+        edition = false;
+        message = "Modifications enregistrées.";
+    }
+
+    private void Annuler()
+    {
+        Recharger(choisie?.Nom); // relit le fichier : les changements sont abandonnés
+        edition = false;
+        message = "";
+    }
+}

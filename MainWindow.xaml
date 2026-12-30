@@ -1,0 +1,8 @@
+<Window x:Class="GestionClasse.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:blazor="clr-namespace:Microsoft.AspNetCore.Components.WebView.Wpf;assembly=Microsoft.AspNetCore.Components.WebView.Wpf"
+        Title="Gestion de classe" Width="1100" Height="750">
+    <!-- La fenêtre ne contient qu'un navigateur intégré -->
+    <blazor:BlazorWebView x:Name="Vue" HostPage="wwwroot\index.html" />
+</Window>

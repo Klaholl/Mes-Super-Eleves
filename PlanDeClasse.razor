@@ -1,0 +1,339 @@
+<div class="barre">
+    @if (Classe.Plans.Count > 0)
+    {
+        <select @bind="index" aria-label="Plan affiché">
+            @for (var i = 0; i < Classe.Plans.Count; i++)
+            {
+                <option value="@i">@Classe.Plans[i].Nom</option>
+            }
+        </select>
+    }
+    <input @bind="nom" @bind:event="oninput" placeholder="Nom du plan" />
+    <button @onclick="() => Ajouter(false)">Nouveau</button>
+    @if (Actuel is not null)
+    {
+        <button @onclick="() => Ajouter(true)">Dupliquer</button>
+        <button @onclick="Supprimer">@(confirmation == Actuel ? "Confirmer la suppression" : "Supprimer")</button>
+        <button @onclick="() => vueProf = !vueProf">@(vueProf ? "Voir côté élèves" : "Voir côté professeur")</button>
+    }
+</div>
+
+@if (Actuel is not null)
+{
+    <div class="barre">
+        <label>Largeur <input type="range" min="600" max="1800" step="50" value="@Actuel.Largeur"
+                              @onchange="e => Redimensionner(Lire(e), Actuel.Hauteur, Actuel.Taille)" /></label>
+        <label>Profondeur <input type="range" min="400" max="1400" step="50" value="@Actuel.Hauteur"
+                                 @onchange="e => Redimensionner(Actuel.Largeur, Lire(e), Actuel.Taille)" /></label>
+        <label>Élèves <input type="range" min="60" max="150" step="10" value="@Actuel.Taille"
+                             @onchange="e => Redimensionner(Actuel.Largeur, Actuel.Hauteur, Lire(e))" /></label>
+    </div>
+    <div class="barre">
+        <select value="@modele" @onchange="ChoisirModele" aria-label="Disposition de référence">
+            <option value="frontal">Frontal</option>
+            <option value="ilots">Îlots</option>
+            <option value="arc">Arc de cercle</option>
+        </select>
+        <label>@(modele == "frontal" ? "Élèves par rangée" : modele == "ilots" ? "Élèves par îlot" : "Nombre d’arcs")
+            <input type="number" min="1" max="12" @bind="reglage" />
+        </label>
+        <button @onclick="Appliquer">Appliquer la disposition</button>
+        <span role="status">@message</span>
+    </div>
+    <div class="barre">
+        <label>Noms
+            <select value="@Actuel.Noms" @onchange="e => { Actuel.Noms = Enum.Parse<FormatNom>((string)e.Value!); Sauver(); }">
+                <option value="@FormatNom.PrenomInitiale">Prénom N.</option>
+                <option value="@FormatNom.Prenom">Prénom</option>
+                <option value="@FormatNom.PrenomNom">Prénom Nom</option>
+                <option value="@FormatNom.Nom">Nom</option>
+            </select>
+        </label>
+        <button @onclick="() => { Actuel.Photos = !Actuel.Photos; Sauver(); }">@(Actuel.Photos ? "Masquer les photos" : "Afficher les photos")</button>
+        <button @onclick="() => parGroupe = !parGroupe">@(parGroupe ? "Déplacement : groupe" : "Déplacement : élève")</button>
+    </div>
+}
+
+@if (Actuel is null)
+{
+    <p>Saisissez un nom, puis cliquez sur « Nouveau ».</p>
+}
+else
+{
+    <div class="espaces">
+        <aside>
+            <h3>À placer (@NonPlaces.Count())</h3>
+            @foreach (var eleve in NonPlaces)
+            {
+                <button @key="eleve" class="attente" draggable="true" title="Glisser dans la salle, ou cliquer"
+                        @ondragstart="() => glisse = eleve" @ondragend="() => glisse = null"
+                        @onclick="() => PlacerAuto(eleve)">
+                    @if (Actuel.Photos) { <img src="@eleve.Photo" alt="" draggable="false" /> }
+                    @eleve.Afficher(Actuel.Noms)
+                </button>
+            }
+        </aside>
+        <div class="defilement">
+            <div class="salle @(glisse is null ? "" : "depot")"
+                 style="width:@(Actuel.Largeur)px; height:@(Actuel.Hauteur)px; --e:@Actuel.Taille"
+                 @ondragover:preventDefault @ondrop:preventDefault @ondrop="Deposer"
+                 @onpointermove="Deplacer" @onpointerup="Lacher" @onpointerleave="Lacher">
+                <div class="tableau @(vueProf ? "bas" : "haut")">Tableau</div>
+                @if (parGroupe)
+                {
+                    foreach (var courbe in Actuel.Courbes)
+                    {
+                        for (var i = 0; i < 3; i++)
+                        {
+                            var rang = i;
+                            var (px, py) = (courbe.Points[2 * rang], courbe.Points[2 * rang + 1]);
+                            if (vueProf) (px, py) = (Actuel.Largeur - px, Actuel.Hauteur - py);
+                            <div class="poignee" style="left:@(px)px; top:@(py)px"
+                                 title="@(rang == 0 ? "Début" : rang == 1 ? "Milieu" : "Fin") de l’arc"
+                                 @onpointerdown="e => SaisirPoignee(e, courbe, rang)"></div>
+                        }
+                    }
+                }
+                @foreach (var place in Actuel.Places)
+                {
+                    var eleve = Classe.Eleves.FirstOrDefault(e => e.Id == place.EleveId);
+                    if (eleve is not null)
+                    {
+                        var (x, y) = Orienter(place.X, place.Y);
+                        <div @key="place" class="place @(Actuel.Photos ? "" : "sansphoto")" style="left:@(x)px; top:@(y)px"
+                             @onpointerdown="e => Saisir(e, place)">
+                            <button class="retirer" aria-label="Retirer @eleve.Afficher(Actuel.Noms) du plan"
+                                    @onpointerdown:stopPropagation @onclick="() => Retirer(place)">×</button>
+                            @if (Actuel.Photos) { <img src="@eleve.Photo" alt="" draggable="false" /> }
+                            <div>@eleve.Afficher(Actuel.Noms)</div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Classe Classe { get; set; } = default!;
+    [Parameter, EditorRequired] public Action Sauver { get; set; } = default!;
+
+    private int index;
+    private string nom = "";
+    private Plan? confirmation;
+    private Action<int, int>? mouvement; // reçoit le déplacement depuis la saisie
+    private bool parGroupe;
+    private double departX, departY;
+    private bool vueProf;
+    private Eleve? glisse;
+
+    private IEnumerable<Eleve> NonPlaces => Actuel is null
+        ? Enumerable.Empty<Eleve>()
+        : Classe.Eleves.Where(e => Actuel.Places.All(p => p.EleveId != e.Id)).OrderBy(e => e.TexteOriginal);
+
+    // Rotation de 180° des positions seulement : photos et noms restent à l'endroit.
+    // Le même calcul sert dans les deux sens. Les places sont stockées côté élèves.
+    private (int X, int Y) Orienter(int x, int y) => vueProf ? (Actuel!.Largeur - W - x, Actuel.Hauteur - H - y) : (x, y);
+
+    // Dimensions d'une vignette du plan affiché
+    private int W => 90 * Actuel!.Taille / 100;
+    private int H => 110 * Actuel!.Taille / 100;
+    private int BornerX(int x) => Math.Clamp(x, 0, Actuel!.Largeur - W);
+    private int BornerY(int y) => Math.Clamp(y, 30, Actuel!.Hauteur - 30 - H);
+
+    private string modele = "frontal";
+    private int reglage = 6;
+    private string message = "";
+
+    private static int Lire(ChangeEventArgs e) => int.Parse((string)e.Value!);
+
+    private void ChoisirModele(ChangeEventArgs e)
+    {
+        modele = (string)e.Value!;
+        reglage = modele == "frontal" ? 6 : modele == "ilots" ? 4 : 2;
+    }
+
+    // Les positions suivent les proportions de la salle
+    private void Redimensionner(int largeur, int hauteur, int taille)
+    {
+        var plan = Actuel!;
+        var (ancienL, ancienH) = (plan.Largeur, plan.Hauteur);
+        (plan.Largeur, plan.Hauteur, plan.Taille) = (largeur, hauteur, taille);
+        foreach (var p in plan.Places)
+        {
+            p.X = BornerX(p.X * largeur / ancienL);
+            p.Y = BornerY(p.Y * hauteur / ancienH);
+        }
+        foreach (var c in plan.Courbes)
+            c.Points = c.Points.Select((v, i) => i % 2 == 0 ? v * largeur / ancienL : v * hauteur / ancienH).ToArray();
+        Sauver();
+    }
+
+    // Replace les élèves présents dans la salle ; si elle est vide, toute la classe
+    private void Appliquer()
+    {
+        var plan = Actuel!;
+        if (plan.Places.Count == 0)
+            plan.Places = NonPlaces.Select(e => new Place { EleveId = e.Id }).ToList();
+        else
+            plan.Places = plan.Places.OrderBy(p => p.Y).ThenBy(p => p.X).ToList();
+
+        var n = plan.Places.Count;
+        var k = Math.Clamp(reglage, 1, 12);
+        var positions = modele switch
+        {
+            "ilots" => Dispositions.Ilots(n, k, plan.Largeur, W, H),
+            "arc" => Dispositions.Arcs(n, k, plan.Largeur, plan.Hauteur, W, H),
+            _ => Dispositions.Frontal(n, k, plan.Largeur, W, H)
+        };
+        for (var i = 0; i < n; i++)
+            (plan.Places[i].X, plan.Places[i].Y, plan.Places[i].Groupe) =
+                (BornerX(positions[i].X), BornerY(positions[i].Y), positions[i].G);
+
+        plan.Courbes.Clear();
+        if (modele == "arc")
+            foreach (var groupe in plan.Places.GroupBy(x => x.Groupe))
+            {
+                var l = groupe.ToList();
+                var (debut, milieu, fin) = (l[0], l[(l.Count - 1) / 2], l[^1]);
+                plan.Courbes.Add(new Courbe
+                {
+                    Groupe = groupe.Key,
+                    Points = new[] { debut.X + W / 2, debut.Y + H / 2, milieu.X + W / 2,
+                                     milieu.Y + H / 2, fin.X + W / 2, fin.Y + H / 2 }
+                });
+            }
+
+        var chevauchement = plan.Places.Any(a => plan.Places.Any(b =>
+            a != b && Math.Abs(a.X - b.X) < W - 8 && Math.Abs(a.Y - b.Y) < H - 8));
+        message = chevauchement ? "Des vignettes se chevauchent : agrandissez la salle ou réduisez les élèves." : "";
+        Sauver();
+    }
+
+    private void Placer(Eleve eleve, int x, int y)
+    {
+        Actuel!.Places.Add(new Place
+        {
+            EleveId = eleve.Id,
+            X = BornerX(x),
+            Y = BornerY(y)
+        });
+        Sauver();
+    }
+
+    // Clic dans la liste : première case libre
+    private void PlacerAuto(Eleve eleve)
+    {
+        var colonnes = Math.Max(1, (Actuel!.Largeur - 20) / (W + 10));
+        var rangees = Math.Max(0, (Actuel.Hauteur - 70) / (H + 5));
+        for (var n = 0; n < colonnes * rangees; n++)
+        {
+            var (x, y) = (20 + n % colonnes * (W + 10), 40 + n / colonnes * (H + 5));
+            if (Actuel.Places.All(p => Math.Abs(p.X - x) >= W || Math.Abs(p.Y - y) >= H))
+            {
+                Placer(eleve, x, y);
+                return;
+            }
+        }
+        Placer(eleve, Actuel!.Largeur / 2, Actuel.Hauteur / 2);
+    }
+
+    private void Deposer(DragEventArgs e)
+    {
+        if (glisse is null) return;
+        // La souris désigne le centre de la vignette
+        var (x, y) = Orienter((int)e.OffsetX - W / 2, (int)e.OffsetY - H / 2);
+        Placer(glisse, x, y);
+        glisse = null;
+    }
+
+    private void Retirer(Place place)
+    {
+        Actuel!.Places.Remove(place);
+        var courbe = Actuel.Courbes.FirstOrDefault(c => c.Groupe == place.Groupe);
+        if (courbe is not null) Repartir(courbe); // l'arc se resserre
+        Sauver();
+    }
+
+    private Plan? Actuel => index < Classe.Plans.Count ? Classe.Plans[index] : null;
+
+    private void Ajouter(bool copier)
+    {
+        var plan = new Plan { Nom = string.IsNullOrWhiteSpace(nom) ? $"Plan {Classe.Plans.Count + 1}" : nom.Trim() };
+        if (copier && Actuel is not null)
+        {
+            plan.Places = Actuel.Places.Select(p => new Place { EleveId = p.EleveId, X = p.X, Y = p.Y, Groupe = p.Groupe }).ToList();
+            plan.Courbes = Actuel.Courbes.Select(c => new Courbe { Groupe = c.Groupe, Points = c.Points.ToArray() }).ToList();
+            (plan.Noms, plan.Photos) = (Actuel.Noms, Actuel.Photos);
+            (plan.Largeur, plan.Hauteur, plan.Taille) = (Actuel.Largeur, Actuel.Hauteur, Actuel.Taille);
+        }
+        Classe.Plans.Add(plan);
+        index = Classe.Plans.Count - 1;
+        nom = "";
+        Sauver();
+    }
+
+    private void Supprimer()
+    {
+        if (confirmation != Actuel) { confirmation = Actuel; return; }
+        Classe.Plans.RemoveAt(index);
+        index = 0;
+        confirmation = null;
+        Sauver();
+    }
+
+    private void Saisir(PointerEventArgs e, Place place)
+    {
+        var courbe = Actuel!.Courbes.FirstOrDefault(c => c.Groupe == place.Groupe);
+        var bloc = parGroupe && place.Groupe >= 0
+            ? Actuel.Places.Where(p => p.Groupe == place.Groupe).ToList()
+            : new List<Place> { place };
+        var origines = bloc.Select(p => (p.X, p.Y)).ToList();
+        var points = parGroupe ? courbe?.Points.ToArray() : null;
+        (departX, departY) = (e.ClientX, e.ClientY);
+
+        mouvement = (dx, dy) =>
+        {
+            // Le bloc entier s'arrête au bord de la salle, sans se déformer
+            dx = Math.Max(-origines.Min(o => o.X), Math.Min(dx, Actuel.Largeur - W - origines.Max(o => o.X)));
+            dy = Math.Max(30 - origines.Min(o => o.Y), Math.Min(dy, Actuel.Hauteur - 30 - H - origines.Max(o => o.Y)));
+            for (var i = 0; i < bloc.Count; i++)
+                (bloc[i].X, bloc[i].Y) = (origines[i].X + dx, origines[i].Y + dy);
+            if (points is not null)
+                courbe!.Points = points.Select((v, i) => v + (i % 2 == 0 ? dx : dy)).ToArray();
+        };
+    }
+
+    private void SaisirPoignee(PointerEventArgs e, Courbe courbe, int rang)
+    {
+        var (x, y) = (courbe.Points[2 * rang], courbe.Points[2 * rang + 1]);
+        (departX, departY) = (e.ClientX, e.ClientY);
+        mouvement = (dx, dy) =>
+        {
+            courbe.Points[2 * rang] = BornerX(x + dx - W / 2) + W / 2;
+            courbe.Points[2 * rang + 1] = BornerY(y + dy - H / 2) + H / 2;
+            Repartir(courbe);
+        };
+    }
+
+    private void Repartir(Courbe courbe)
+    {
+        var bloc = Actuel!.Places.Where(p => p.Groupe == courbe.Groupe).ToList();
+        var points = Dispositions.SurCourbe(courbe.Points, bloc.Count);
+        for (var i = 0; i < bloc.Count; i++)
+            (bloc[i].X, bloc[i].Y) = (BornerX(points[i].X - W / 2), BornerY(points[i].Y - H / 2));
+    }
+
+    private void Deplacer(PointerEventArgs e)
+    {
+        var sens = vueProf ? -1 : 1;
+        mouvement?.Invoke(sens * (int)(e.ClientX - departX), sens * (int)(e.ClientY - departY));
+    }
+
+    private void Lacher()
+    {
+        if (mouvement is null) return;
+        mouvement = null;
+        Sauver(); // on n'enregistre qu'au relâchement
+    }
+}
