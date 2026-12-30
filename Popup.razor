@@ -1,0 +1,19 @@
+<div class="voile">
+    <div class="popup" role="dialog" aria-modal="true" aria-label="@Titre">
+        <h3>@Titre</h3>
+        @ChildContent
+        <div class="barre">
+            <button @onclick="Annuler">Annuler</button>
+            <button class="@(Danger ? "danger" : "actif")" @onclick="Ok">@TexteOk</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Titre { get; set; } = "";
+    [Parameter] public string TexteOk { get; set; } = "OK";
+    [Parameter] public bool Danger { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback Ok { get; set; }
+    [Parameter] public EventCallback Annuler { get; set; }
+}

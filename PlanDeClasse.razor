@@ -1,85 +1,84 @@
-<div class="barre">
-    @if (Classe.Plans.Count > 0)
-    {
-        <select @bind="index" aria-label="Plan affiché">
-            @for (var i = 0; i < Classe.Plans.Count; i++)
-            {
-                <option value="@i">@Classe.Plans[i].Nom</option>
-            }
-        </select>
-    }
-    <input @bind="nom" @bind:event="oninput" placeholder="Nom du plan" />
-    <button @onclick="() => Ajouter(false)">Nouveau</button>
-    @if (Actuel is not null)
-    {
-        <button @onclick="() => Ajouter(true)">Dupliquer</button>
-        <button @onclick="Supprimer">@(confirmation == Actuel ? "Confirmer la suppression" : "Supprimer")</button>
-        <button @onclick="() => vueProf = !vueProf">@(vueProf ? "Voir côté élèves" : "Voir côté professeur")</button>
-    }
-</div>
-
-@if (Actuel is not null)
+@if (edition)
+{
+    <aside class="cote par-dessus">
+        <button class="actif" @onclick="Sauvegarder"><Icone Nom="save" /> Sauvegarder</button>
+        <button @onclick="AnnulerEdition"><Icone Nom="close" /> Annuler</button>
+        <label>Nom du plan <input @bind="Actuel!.Nom" /></label>
+        <h3>À placer (@NonPlaces.Count())</h3>
+        @foreach (var eleve in NonPlaces)
+        {
+            <button @key="eleve" class="attente" draggable="true"
+                    @ondragstart="() => glisse = eleve" @ondragend="() => glisse = null"
+                    @onclick="() => PlacerAuto(eleve)">
+                <img src="@eleve.Photo" alt="" draggable="false" />
+                @eleve.Afficher(Actuel.Noms)
+            </button>
+        }
+    </aside>
+    <div class="barre reglages">
+        <fieldset>
+            <legend>Dimensions de la salle</legend>
+            <label>Profondeur <input type="range" min="400" max="1400" step="50" value="@Actuel.Hauteur" @onchange="e => Redimensionner(Actuel.Largeur, Lire(e), Actuel.Taille)" /></label>
+            <label>Largeur <input type="range" min="600" max="1800" step="50" value="@Actuel.Largeur" @onchange="e => Redimensionner(Lire(e), Actuel.Hauteur, Actuel.Taille)" /></label>
+            <label>Élèves <input type="range" min="60" max="150" step="10" value="@Actuel.Taille" @onchange="e => Redimensionner(Actuel.Largeur, Actuel.Hauteur, Lire(e))" /></label>
+        </fieldset>
+        <fieldset>
+            <legend>Création automatique</legend>
+            <select value="@modele" @onchange="ChoisirModele" aria-label="Disposition">
+                <option value="frontal">Frontal</option>
+                <option value="ilots">Îlots</option>
+                <option value="arc">Arc de cercle</option>
+            </select>
+            <label>@(modele == "frontal" ? "Élèves par rangée" : modele == "ilots" ? "Élèves par îlot" : "Nombre d’arcs")
+                <input type="number" min="1" max="12" @bind="reglage" />
+            </label>
+            <button class="rond" title="Appliquer" aria-label="Appliquer la disposition" @onclick="Appliquer"><Icone Nom="check_circle" /></button>
+        </fieldset>
+    </div>
+    <p role="status">@message</p>
+}
+else
 {
     <div class="barre">
-        <label>Largeur <input type="range" min="600" max="1800" step="50" value="@Actuel.Largeur"
-                              @onchange="e => Redimensionner(Lire(e), Actuel.Hauteur, Actuel.Taille)" /></label>
-        <label>Profondeur <input type="range" min="400" max="1400" step="50" value="@Actuel.Hauteur"
-                                 @onchange="e => Redimensionner(Actuel.Largeur, Lire(e), Actuel.Taille)" /></label>
-        <label>Élèves <input type="range" min="60" max="150" step="10" value="@Actuel.Taille"
-                             @onchange="e => Redimensionner(Actuel.Largeur, Actuel.Hauteur, Lire(e))" /></label>
-    </div>
-    <div class="barre">
-        <select value="@modele" @onchange="ChoisirModele" aria-label="Disposition de référence">
-            <option value="frontal">Frontal</option>
-            <option value="ilots">Îlots</option>
-            <option value="arc">Arc de cercle</option>
-        </select>
-        <label>@(modele == "frontal" ? "Élèves par rangée" : modele == "ilots" ? "Élèves par îlot" : "Nombre d’arcs")
-            <input type="number" min="1" max="12" @bind="reglage" />
-        </label>
-        <button @onclick="Appliquer">Appliquer la disposition</button>
-        <span role="status">@message</span>
-    </div>
-    <div class="barre">
-        <label>Noms
-            <select value="@Actuel.Noms" @onchange="e => { Actuel.Noms = Enum.Parse<FormatNom>((string)e.Value!); Sauver(); }">
-                <option value="@FormatNom.PrenomInitiale">Prénom N.</option>
-                <option value="@FormatNom.Prenom">Prénom</option>
-                <option value="@FormatNom.PrenomNom">Prénom Nom</option>
-                <option value="@FormatNom.Nom">Nom</option>
+        <button @onclick="OuvrirNouveau"><Icone Nom="new_window" /> Nouveau</button>
+        @if (Actuel is not null)
+        {
+            <select @bind="index" aria-label="Plan affiché">
+                @for (var i = 0; i < Classe.Plans.Count; i++)
+                {
+                    <option value="@i">@Classe.Plans[i].Nom</option>
+                }
             </select>
-        </label>
-        <button @onclick="() => { Actuel.Photos = !Actuel.Photos; Sauver(); }">@(Actuel.Photos ? "Masquer les photos" : "Afficher les photos")</button>
-        <button @onclick="() => parGroupe = !parGroupe">@(parGroupe ? "Déplacement : groupe" : "Déplacement : élève")</button>
+            <span class="espace"></span>
+            <button @onclick="Modifier"><Icone Nom="edit" /> Modifier</button>
+            <button class="danger" @onclick="() => aSupprimer = true"><Icone Nom="delete_forever" /> Supprimer le plan de classe</button>
+        }
     </div>
+    <p role="status">@message</p>
 }
 
 @if (Actuel is null)
 {
-    <p>Saisissez un nom, puis cliquez sur « Nouveau ».</p>
+    <p class="vide">Aucun plan de classe</p>
 }
 else
 {
-    <div class="espaces">
-        <aside>
-            <h3>À placer (@NonPlaces.Count())</h3>
-            @foreach (var eleve in NonPlaces)
+    <div class="plan">
+        <div class="cadre">
+            @if (edition)
             {
-                <button @key="eleve" class="attente" draggable="true" title="Glisser dans la salle, ou cliquer"
-                        @ondragstart="() => glisse = eleve" @ondragend="() => glisse = null"
-                        @onclick="() => PlacerAuto(eleve)">
-                    @if (Actuel.Photos) { <img src="@eleve.Photo" alt="" draggable="false" /> }
-                    @eleve.Afficher(Actuel.Noms)
+                <button class="rond coin gauche" title="@(parGroupe ? "Déplacement par groupe" : "Déplacement par élève")" @onclick="() => parGroupe = !parGroupe">
+                    Déplacement : <Icone Nom="@(parGroupe ? "group" : "person")" />
                 </button>
             }
-        </aside>
-        <div class="defilement">
+            <button class="rond coin droite" title="@(vueProf ? "Voir côté élèves" : "Voir côté professeur")" aria-label="Changer de point de vue" @onclick="() => vueProf = !vueProf"><Icone Nom="rotate_left" /></button>
+            <div class="defilement">
             <div class="salle @(glisse is null ? "" : "depot")"
                  style="width:@(Actuel.Largeur)px; height:@(Actuel.Hauteur)px; --e:@Actuel.Taille"
                  @ondragover:preventDefault @ondrop:preventDefault @ondrop="Deposer"
                  @onpointermove="Deplacer" @onpointerup="Lacher" @onpointerleave="Lacher">
                 <div class="tableau @(vueProf ? "bas" : "haut")">Tableau</div>
-                @if (parGroupe)
+                @if (edition && parGroupe)
                 {
                     foreach (var courbe in Actuel.Courbes)
                     {
@@ -102,25 +101,137 @@ else
                         var (x, y) = Orienter(place.X, place.Y);
                         <div @key="place" class="place @(Actuel.Photos ? "" : "sansphoto")" style="left:@(x)px; top:@(y)px"
                              @onpointerdown="e => Saisir(e, place)">
-                            <button class="retirer" aria-label="Retirer @eleve.Afficher(Actuel.Noms) du plan"
-                                    @onpointerdown:stopPropagation @onclick="() => Retirer(place)">×</button>
+                            @if (edition) { <button class="retirer" aria-label="Retirer @eleve.Afficher(Actuel.Noms) du plan"
+                                    @onpointerdown:stopPropagation @onclick="() => Retirer(place)">×</button> }
                             @if (Actuel.Photos) { <img src="@eleve.Photo" alt="" draggable="false" /> }
                             <div>@eleve.Afficher(Actuel.Noms)</div>
                         </div>
                     }
                 }
             </div>
+            </div>
+        </div>
+        <div class="affichage">
+            <h3>Affichage</h3>
+            <button @onclick="() => { Actuel.Photos = !Actuel.Photos; SiLecture(); }">
+                <Icone Nom="@(Actuel.Photos ? "hide_image" : "image")" /> @(Actuel.Photos ? "Masquer les images" : "Afficher les images")
+            </button>
+            <label>Noms
+                <select value="@Actuel.Noms" @onchange="e => { Actuel.Noms = Enum.Parse<FormatNom>((string)e.Value!); SiLecture(); }">
+                    <option value="@FormatNom.PrenomInitiale">Prénom N.</option>
+                    <option value="@FormatNom.Prenom">Prénom</option>
+                    <option value="@FormatNom.PrenomNom">Prénom Nom</option>
+                    <option value="@FormatNom.Nom">Nom</option>
+                </select>
+            </label>
+            @if (!edition)
+            {
+                <button class="export" @onclick="Exporter"><Icone Nom="file_export" /> Exporter le plan de classe</button>
+            }
         </div>
     </div>
+}
+
+@if (nouveau)
+{
+    <Popup Titre="Nouveau plan de classe" TexteOk="Créer" Ok="Creer" Annuler="() => nouveau = false">
+        <label>Nom <input @bind="nom" /></label>
+        @if (Actuel is not null)
+        {
+            <label><input type="checkbox" @bind="copier" /> Copier le plan affiché</label>
+        }
+    </Popup>
+}
+@if (aSupprimer && Actuel is not null)
+{
+    <Popup Titre="@($"Supprimer « {Actuel.Nom} » ?")" TexteOk="Supprimer" Danger="true" Ok="Supprimer" Annuler="() => aSupprimer = false">
+        <p>Ce plan de classe sera définitivement effacé.</p>
+    </Popup>
 }
 
 @code {
     [Parameter, EditorRequired] public Classe Classe { get; set; } = default!;
     [Parameter, EditorRequired] public Action Sauver { get; set; } = default!;
+    [Parameter] public EventCallback<bool> EnEdition { get; set; }
+
+    // En cours de modification, rien n'est écrit avant « Sauvegarder »
+    private void SiLecture() { if (!edition) Sauver(); }
+
+    protected override void OnInitialized()
+    {
+        // Affiche le plan modifié le plus récemment
+        for (var i = 0; i < Classe.Plans.Count; i++)
+            if (Classe.Plans[i].Modifie >= Classe.Plans[index].Modifie) index = i;
+    }
+
+    private void OuvrirNouveau() => (nouveau, copier, nom) = (true, false, $"Plan de classe {Classe.Plans.Count + 1}");
+
+    private async Task Creer()
+    {
+        var plan = copier && Actuel is not null
+            ? System.Text.Json.JsonSerializer.Deserialize<Plan>(System.Text.Json.JsonSerializer.Serialize(Actuel))!
+            : new Plan();
+        plan.Nom = string.IsNullOrWhiteSpace(nom) ? "Plan de classe" : nom.Trim();
+        Classe.Plans.Add(plan);
+        index = Classe.Plans.Count - 1;
+        nouveau = false;
+        await Modifier();
+        planCree = true;
+    }
+
+    private async Task Modifier()
+    {
+        copie = System.Text.Json.JsonSerializer.Serialize(Actuel);
+        (edition, planCree, message) = (true, false, "");
+        await EnEdition.InvokeAsync(true);
+    }
+
+    private async Task Sauvegarder()
+    {
+        Actuel!.Modifie = DateTime.Now;
+        Sauver();
+        await Quitter();
+    }
+
+    private async Task AnnulerEdition()
+    {
+        if (planCree)
+        {
+            Classe.Plans.RemoveAt(index);
+            index = Math.Max(0, Classe.Plans.Count - 1);
+        }
+        else Classe.Plans[index] = System.Text.Json.JsonSerializer.Deserialize<Plan>(copie!)!;
+        await Quitter();
+    }
+
+    private async Task Quitter()
+    {
+        (edition, glisse, mouvement) = (false, null, null);
+        await EnEdition.InvokeAsync(false);
+    }
+
+    private void Supprimer()
+    {
+        Classe.Plans.RemoveAt(index);
+        index = 0;
+        aSupprimer = false;
+        Sauver();
+    }
+
+    private async Task Exporter()
+    {
+        try
+        {
+            if (await ExportPng.Exporter(Classe, Actuel!, vueProf)) message = "Image enregistrée.";
+        }
+        catch (Exception ex) { message = $"Export impossible : {ex.Message}"; }
+    }
 
     private int index;
     private string nom = "";
-    private Plan? confirmation;
+    private bool edition, nouveau, copier, aSupprimer;
+    private string? copie; // état du plan avant modification (pour Annuler)
+    private bool planCree;
     private Action<int, int>? mouvement; // reçoit le déplacement depuis la saisie
     private bool parGroupe;
     private double departX, departY;
@@ -166,7 +277,6 @@ else
         }
         foreach (var c in plan.Courbes)
             c.Points = c.Points.Select((v, i) => i % 2 == 0 ? v * largeur / ancienL : v * hauteur / ancienH).ToArray();
-        Sauver();
     }
 
     // Replace les élèves présents dans la salle ; si elle est vide, toute la classe
@@ -207,7 +317,6 @@ else
         var chevauchement = plan.Places.Any(a => plan.Places.Any(b =>
             a != b && Math.Abs(a.X - b.X) < W - 8 && Math.Abs(a.Y - b.Y) < H - 8));
         message = chevauchement ? "Des vignettes se chevauchent : agrandissez la salle ou réduisez les élèves." : "";
-        Sauver();
     }
 
     private void Placer(Eleve eleve, int x, int y)
@@ -218,7 +327,6 @@ else
             X = BornerX(x),
             Y = BornerY(y)
         });
-        Sauver();
     }
 
     // Clic dans la liste : première case libre
@@ -252,38 +360,15 @@ else
         Actuel!.Places.Remove(place);
         var courbe = Actuel.Courbes.FirstOrDefault(c => c.Groupe == place.Groupe);
         if (courbe is not null) Repartir(courbe); // l'arc se resserre
-        Sauver();
     }
 
     private Plan? Actuel => index < Classe.Plans.Count ? Classe.Plans[index] : null;
 
-    private void Ajouter(bool copier)
-    {
-        var plan = new Plan { Nom = string.IsNullOrWhiteSpace(nom) ? $"Plan {Classe.Plans.Count + 1}" : nom.Trim() };
-        if (copier && Actuel is not null)
-        {
-            plan.Places = Actuel.Places.Select(p => new Place { EleveId = p.EleveId, X = p.X, Y = p.Y, Groupe = p.Groupe }).ToList();
-            plan.Courbes = Actuel.Courbes.Select(c => new Courbe { Groupe = c.Groupe, Points = c.Points.ToArray() }).ToList();
-            (plan.Noms, plan.Photos) = (Actuel.Noms, Actuel.Photos);
-            (plan.Largeur, plan.Hauteur, plan.Taille) = (Actuel.Largeur, Actuel.Hauteur, Actuel.Taille);
-        }
-        Classe.Plans.Add(plan);
-        index = Classe.Plans.Count - 1;
-        nom = "";
-        Sauver();
-    }
 
-    private void Supprimer()
-    {
-        if (confirmation != Actuel) { confirmation = Actuel; return; }
-        Classe.Plans.RemoveAt(index);
-        index = 0;
-        confirmation = null;
-        Sauver();
-    }
 
     private void Saisir(PointerEventArgs e, Place place)
     {
+        if (!edition) return;
         var courbe = Actuel!.Courbes.FirstOrDefault(c => c.Groupe == place.Groupe);
         var bloc = parGroupe && place.Groupe >= 0
             ? Actuel.Places.Where(p => p.Groupe == place.Groupe).ToList()
@@ -334,6 +419,5 @@ else
     {
         if (mouvement is null) return;
         mouvement = null;
-        Sauver(); // on n'enregistre qu'au relâchement
     }
 }

@@ -47,6 +47,7 @@ public class Classe
 public class Plan
 {
     public string Nom { get; set; } = "";
+    public DateTime Modifie { get; set; }
     public List<Place> Places { get; set; } = new();
     public int Largeur { get; set; } = 1000;
     public int Hauteur { get; set; } = 650;

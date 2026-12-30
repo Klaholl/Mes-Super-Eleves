@@ -1,81 +1,71 @@
 @using System.IO
 @inject Stockage Stockage
 
-<header>
-    @if (classes.Count > 0)
-    {
-        <select value="@choisie?.Nom" @onchange="Choisir" disabled="@(edition || enAttente is not null)">
-            @foreach (var niveau in Classe.Niveaux)
-            {
-                var groupe = classes.Where(c => c.Niveau == niveau).OrderBy(c => c.Nom).ToList();
-                if (groupe.Count > 0)
-                {
-                    <optgroup label="@niveau">
-                        @foreach (var c in groupe)
-                        {
-                            <option value="@c.Nom">@c.Nom</option>
-                        }
-                    </optgroup>
-                }
-            }
-        </select>
-    }
-
-    @if (enAttente is not null)
-    {
-    }
-    else if (!edition)
-    {
-        <label>Importer un JSON <InputFile OnChange="Importer" accept=".json" /></label>
-        @if (choisie is not null)
-        {
-            <button @onclick="() => { edition = true; vuePlan = false; }">Modifier</button>
-            <button @onclick="() => vuePlan = !vuePlan">@(vuePlan ? "Voir la liste" : "Plans de classe")</button>
-        }
-    }
-    else
-    {
-        <button @onclick="Enregistrer">Enregistrer</button>
-        <button @onclick="Annuler">Annuler</button>
-        <label>
-            Niveau
-            <select @bind="choisie!.Niveau">
-                @foreach (var n in Classe.Niveaux)
-                {
-                    <option value="@n">@n</option>
-                }
-            </select>
+<div class="appli">
+    <aside class="cote">
+        <label class="bouton">
+            <Icone Nom="note_add" /> Nouvelle classe
+            <InputFile @key="nbImports" OnChange="Importer" accept=".json" hidden />
         </label>
-    }
-</header>
+        <hr />
+        @foreach (var niveau in Classe.Niveaux)
+        {
+            var groupe = classes.Where(c => c.Niveau == niveau).OrderBy(c => c.Nom).ToList();
+            if (niveau != "Autre" || groupe.Count > 0)
+            {
+                <details @key="niveau">
+                    <summary>@niveau</summary>
+                    @foreach (var c in groupe)
+                    {
+                        <button class="classe @(c == choisie ? "actif" : "")" @onclick="() => Choisir(c)">@c.Nom</button>
+                    }
+                </details>
+            }
+        }
+    </aside>
 
-<p role="status">@message</p>
+    <main>
+        <header>
+            <button class="@Actif("eleves")" @onclick='() => onglet = "eleves"' disabled="@planEnEdition"><Icone Nom="groups" /> Mes élèves</button>
+            <button class="@Actif("plans")" @onclick='() => { if (edition) Annuler(); onglet = "plans"; }' disabled="@planEnEdition"><Icone Nom="display_group" /> Mes plans de classes</button>
+            <button class="@Actif("evaluations")" @onclick='() => onglet = "evaluations"' disabled="@planEnEdition"><Icone Nom="text_snippet" /> Mes évaluations</button>
+        </header>
+        <p role="status">@message</p>
 
-@if (enAttente is { Existante: not null })
-{
-    <section class="confirmation">
-        <h3>Voulez-vous mettre à jour la classe @enAttente.Existante.Nom ?</h3>
-        <p>Nouveaux : @enAttente.Nouveaux.Count @Noms(enAttente.Nouveaux)</p>
-        <p>Modifiés : @enAttente.Modifies.Count @Noms(enAttente.Modifies.Select(m => m.Recu))</p>
-        <p>Absents du fichier (conservés) : @enAttente.Absents.Count @Noms(enAttente.Absents)</p>
-        <button @onclick="Confirmer">Mettre à jour</button>
-        <button @onclick="() => enAttente = null">Annuler</button>
-    </section>
-}
-
-@if (enAttente is not null)
-{
-}
-else if (choisie is null)
-{
-    <p>Importez le fichier JSON d’une classe pour commencer.</p>
-}
-else if (vuePlan)
-{
-    <PlanDeClasse @key="choisie" Classe="choisie" Sauver="() => Stockage.Enregistrer(classes)" />
-}
-else
-{
+        @if (choisie is null)
+        {
+            <p class="vide">Aucune classe sélectionnée</p>
+        }
+        else if (onglet == "plans")
+        {
+            <PlanDeClasse @key="choisie" Classe="choisie" Sauver="() => Stockage.Enregistrer(classes)" EnEdition="v => planEnEdition = v" />
+        }
+        else if (onglet == "evaluations")
+        {
+            <p class="vide">Les évaluations arrivent bientôt.</p>
+        }
+        else
+        {
+            <div class="barre centre">
+                @if (!edition)
+                {
+                    <button @onclick="() => edition = true"><Icone Nom="edit" /> Modifier</button>
+                    <button class="danger" @onclick="() => aSupprimer = true"><Icone Nom="delete_forever" /> Supprimer la classe</button>
+                }
+                else
+                {
+                    <button @onclick="Annuler"><Icone Nom="close" /> Annuler</button>
+                    <button class="actif" @onclick="Enregistrer"><Icone Nom="save" /> Sauvegarder</button>
+                    <label>Niveau
+                        <select @bind="choisie.Niveau">
+                            @foreach (var n in Classe.Niveaux)
+                            {
+                                <option value="@n">@n</option>
+                            }
+                        </select>
+                    </label>
+                }
+            </div>
     <ul>
         @foreach (var eleve in choisie.Eleves.OrderBy(e => e.TexteOriginal))
         {
@@ -98,15 +88,37 @@ else
             </li>
         }
     </ul>
+        }
+    </main>
+</div>
+
+@if (aSupprimer && choisie is not null)
+{
+    <Popup Titre="@($"Supprimer la classe {choisie.Nom} ?")" TexteOk="Supprimer" Danger="true" Ok="Supprimer" Annuler="() => aSupprimer = false">
+        <p>Ses élèves et ses @choisie.Plans.Count plan(s) de classe seront définitivement effacés.</p>
+    </Popup>
+}
+@if (enAttente is { Existante: not null })
+{
+    <Popup Titre="@($"Voulez-vous mettre à jour la classe {enAttente.Existante.Nom} ?")" TexteOk="Mettre à jour" Ok="Confirmer" Annuler="() => enAttente = null">
+        <p>Nouveaux : @enAttente.Nouveaux.Count @Noms(enAttente.Nouveaux)</p>
+        <p>Modifiés : @enAttente.Modifies.Count @Noms(enAttente.Modifies.Select(m => m.Recu))</p>
+        <p>Absents du fichier (conservés) : @enAttente.Absents.Count @Noms(enAttente.Absents)</p>
+    </Popup>
 }
 
 @code {
     private List<Classe> classes = new();
     private Classe? choisie;
     private bool edition;
-    private bool vuePlan;
+    private string onglet = "eleves";
+    private bool planEnEdition;
+    private bool aSupprimer;
+    private int nbImports; // permet de réimporter le même fichier
     private string message = "";
     private Import? enAttente;
+
+    private string Actif(string nom) => onglet == nom ? "actif" : "";
 
     private static string Noms(IEnumerable<Eleve> eleves) =>
         eleves.Any() ? $"({string.Join(", ", eleves.Select(e => e.Afficher(FormatNom.PrenomNom)))})" : "";
@@ -131,14 +143,28 @@ else
     private void Recharger(string? nom = null)
     {
         classes = Stockage.Charger();
-        choisie = classes.FirstOrDefault(c => c.Nom == nom) ?? classes.FirstOrDefault();
+        choisie = classes.FirstOrDefault(c => c.Nom == nom); // rien au démarrage
     }
 
-    private void Choisir(ChangeEventArgs e) =>
-        choisie = classes.FirstOrDefault(c => c.Nom == (string?)e.Value);
+    private void Choisir(Classe c)
+    {
+        if (edition) Annuler();
+        choisie = c;
+        message = "";
+    }
+
+    private void Supprimer()
+    {
+        classes.Remove(choisie!);
+        Stockage.Enregistrer(classes);
+        choisie = null;
+        aSupprimer = false;
+        message = "Classe supprimée.";
+    }
 
     private async Task Importer(InputFileChangeEventArgs e)
     {
+        if (edition) Annuler();
         try
         {
             using var lecteur = new StreamReader(e.File.OpenReadStream(maxAllowedSize: 50_000_000));
@@ -152,6 +178,7 @@ else
             Recharger(choisie?.Nom);
             message = $"Import impossible : {ex.Message}";
         }
+        nbImports++;
     }
 
     private void Enregistrer()
