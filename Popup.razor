@@ -3,7 +3,7 @@
         <h3>@Titre</h3>
         @ChildContent
         <div class="barre">
-            <button @onclick="Annuler">Annuler</button>
+            <button @onclick="Annuler">@TexteAnnuler</button>
             <button class="@(Danger ? "danger" : "actif")" @onclick="Ok">@TexteOk</button>
         </div>
     </div>
@@ -12,6 +12,7 @@
 @code {
     [Parameter] public string Titre { get; set; } = "";
     [Parameter] public string TexteOk { get; set; } = "OK";
+    [Parameter] public string TexteAnnuler { get; set; } = "Annuler";
     [Parameter] public bool Danger { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public EventCallback Ok { get; set; }

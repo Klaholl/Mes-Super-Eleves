@@ -1,20 +1,5 @@
 @if (edition)
 {
-    <aside class="cote par-dessus">
-        <button class="actif" @onclick="Sauvegarder"><Icone Nom="save" /> Sauvegarder</button>
-        <button @onclick="AnnulerEdition"><Icone Nom="close" /> Annuler</button>
-        <label>Nom du plan <input @bind="Actuel!.Nom" /></label>
-        <h3>À placer (@NonPlaces.Count())</h3>
-        @foreach (var eleve in NonPlaces)
-        {
-            <button @key="eleve" class="attente" draggable="true"
-                    @ondragstart="() => glisse = eleve" @ondragend="() => glisse = null"
-                    @onclick="() => PlacerAuto(eleve)">
-                <img src="@eleve.Photo" alt="" draggable="false" />
-                @eleve.Afficher(Actuel.Noms)
-            </button>
-        }
-    </aside>
     <div class="barre reglages">
         <fieldset>
             <legend>Dimensions de la salle</legend>
@@ -64,6 +49,24 @@ else
 else
 {
     <div class="plan">
+        @if (edition)
+        {
+    <aside class="panneau">
+        <button class="actif" @onclick="Sauvegarder"><Icone Nom="save" /> Sauvegarder</button>
+        <button @onclick="AnnulerEdition"><Icone Nom="close" /> Annuler</button>
+        <label>Nom du plan <input @bind="Actuel!.Nom" /></label>
+        <h3>À placer (@NonPlaces.Count())</h3>
+        @foreach (var eleve in NonPlaces)
+        {
+            <button @key="eleve" class="attente" draggable="true"
+                    @ondragstart="() => glisse = eleve" @ondragend="() => glisse = null"
+                    @onclick="() => PlacerAuto(eleve)">
+                <img src="@eleve.Image" alt="" draggable="false" />
+                @eleve.Afficher(Actuel.Noms)
+            </button>
+        }
+    </aside>
+        }
         <div class="cadre">
             @if (edition)
             {
@@ -103,7 +106,7 @@ else
                              @onpointerdown="e => Saisir(e, place)">
                             @if (edition) { <button class="retirer" aria-label="Retirer @eleve.Afficher(Actuel.Noms) du plan"
                                     @onpointerdown:stopPropagation @onclick="() => Retirer(place)">×</button> }
-                            @if (Actuel.Photos) { <img src="@eleve.Photo" alt="" draggable="false" /> }
+                            @if (Actuel.Photos) { <img src="@eleve.Image" alt="" draggable="false" /> }
                             <div>@eleve.Afficher(Actuel.Noms)</div>
                         </div>
                     }

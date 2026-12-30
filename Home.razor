@@ -2,11 +2,8 @@
 @inject Stockage Stockage
 
 <div class="appli">
-    <aside class="cote">
-        <label class="bouton">
-            <Icone Nom="note_add" /> Nouvelle classe
-            <InputFile @key="nbImports" OnChange="Importer" accept=".json" hidden />
-        </label>
+    <aside class="cote @(planEnEdition ? "bloque" : "")" inert="@planEnEdition">
+        <button @onclick="OuvrirNouvelleClasse"><Icone Nom="note_add" /> Nouvelle classe</button>
         <hr />
         @foreach (var niveau in Classe.Niveaux)
         {
@@ -49,6 +46,7 @@
             <div class="barre centre">
                 @if (!edition)
                 {
+                    <button @onclick="OuvrirEleve">Ajouter un élève</button>
                     <button @onclick="() => edition = true"><Icone Nom="edit" /> Modifier</button>
                     <button class="danger" @onclick="() => aSupprimer = true"><Icone Nom="delete_forever" /> Supprimer la classe</button>
                 }
@@ -70,9 +68,10 @@
         @foreach (var eleve in choisie.Eleves.OrderBy(e => e.TexteOriginal))
         {
             <li @key="eleve" class="@eleve.Genre">
-                <img src="@eleve.Photo" alt="Photo de @eleve.NomCourt" />
+                <img src="@eleve.Image" alt="Photo de @eleve.NomCourt" />
                 @if (edition)
                 {
+                    <button class="danger" @onclick="() => Retirer(eleve)">Retirer</button>
                     <input @bind="eleve.Prenom" aria-label="Prénom" />
                     <input @bind="eleve.Nom" aria-label="Nom" />
                     <select @bind="eleve.Genre" aria-label="Genre">
@@ -92,6 +91,44 @@
     </main>
 </div>
 
+@if (nouvelleClasse)
+{
+    <Popup Titre="Nouvelle classe" TexteOk="Créer manuellement" Ok="CreerClasse" Annuler="() => nouvelleClasse = false">
+        <label class="bouton actif">
+            Importer depuis Pronote (fichier JSON)
+            <InputFile @key="nbImports" OnChange="Importer" accept=".json" hidden />
+        </label>
+        <hr />
+        <label>Nom de la classe <input @bind="nomClasse" @bind:event="oninput" /></label>
+        <label>Niveau
+            <select @bind="niveauClasse">
+                <option value="">D’après le nom</option>
+                @foreach (var n in Classe.Niveaux)
+                {
+                    <option value="@n">@n</option>
+                }
+            </select>
+        </label>
+        <p role="alert">@erreur</p>
+    </Popup>
+}
+@if (nouvelEleve is not null)
+{
+    <Popup Titre="Ajouter un élève" TexteOk="Ajouter" Ok="AjouterEleve" TexteAnnuler="Fermer" Annuler="() => nouvelEleve = null">
+        <label>Prénom (obligatoire) <input @bind="nouvelEleve.Prenom" /></label>
+        <label>Nom <input @bind="nouvelEleve.Nom" /></label>
+        <label>Genre
+            <select @bind="nouvelEleve.Genre">
+                <option value="@Genre.NonPrecise">Non précisé</option>
+                <option value="@Genre.Fille">Fille</option>
+                <option value="@Genre.Garcon">Garçon</option>
+            </select>
+        </label>
+        <label>Photo (PNG ou JPEG) <InputFile @key="nbAjouts" OnChange="ChoisirPhoto" accept="image/png,image/jpeg" /></label>
+        <img class="apercu" src="@nouvelEleve.Image" alt="Aperçu" />
+        <p role="alert">@erreur</p>
+    </Popup>
+}
 @if (aSupprimer && choisie is not null)
 {
     <Popup Titre="@($"Supprimer la classe {choisie.Nom} ?")" TexteOk="Supprimer" Danger="true" Ok="Supprimer" Annuler="() => aSupprimer = false">
@@ -117,6 +154,72 @@
     private int nbImports; // permet de réimporter le même fichier
     private string message = "";
     private Import? enAttente;
+
+    private bool nouvelleClasse;
+    private string nomClasse = "", niveauClasse = "", erreur = "";
+    private Eleve? nouvelEleve;
+    private int nbAjouts;
+
+    private void OuvrirNouvelleClasse()
+    {
+        if (edition) Annuler();
+        (nouvelleClasse, nomClasse, niveauClasse, erreur) = (true, "", "", "");
+    }
+
+    private void CreerClasse()
+    {
+        var nom = nomClasse.Trim();
+        if (nom == "") { erreur = "Saisissez le nom de la classe."; return; }
+        if (classes.Any(c => c.Nom.Equals(nom, StringComparison.OrdinalIgnoreCase)))
+        {
+            erreur = "Une classe porte déjà ce nom.";
+            return;
+        }
+        choisie = new Classe { Nom = nom };
+        if (niveauClasse != "") choisie.Niveau = niveauClasse;
+        classes.Add(choisie);
+        Stockage.Enregistrer(classes);
+        (nouvelleClasse, onglet, message) = (false, "eleves", $"Classe {nom} créée.");
+    }
+
+    private void OuvrirEleve() => (nouvelEleve, erreur) = (new Eleve(), "");
+
+    private async Task ChoisirPhoto(InputFileChangeEventArgs e)
+    {
+        var eleve = nouvelEleve;
+        try
+        {
+            // Réduit et convertit en JPEG, comme des photos de trombinoscope
+            var photo = await e.File.RequestImageFileAsync("image/jpeg", 300, 400);
+            using var memoire = new MemoryStream();
+            await photo.OpenReadStream(5_000_000).CopyToAsync(memoire);
+            if (eleve is not null)
+                eleve.Photo = "data:image/jpeg;base64," + Convert.ToBase64String(memoire.ToArray());
+            erreur = "";
+        }
+        catch (Exception ex) { erreur = $"Image illisible : {ex.Message}"; }
+    }
+
+    private void AjouterEleve()
+    {
+        var eleve = nouvelEleve!;
+        eleve.Prenom = eleve.Prenom.Trim();
+        if (eleve.Prenom == "") { erreur = "Le prénom est obligatoire."; return; }
+        eleve.Nom = eleve.Nom.Trim().ToUpper(); // même format que Pronote
+        eleve.TexteOriginal = $"{eleve.Nom} {eleve.Prenom}".Trim();
+        choisie!.Eleves.Add(eleve);
+        Stockage.Enregistrer(classes);
+        message = $"{eleve.Prenom} a été ajouté à la liste.";
+        nbAjouts++;
+        OuvrirEleve(); // prêt pour l'élève suivant
+    }
+
+    // Enregistré seulement avec « Sauvegarder »
+    private void Retirer(Eleve eleve)
+    {
+        choisie!.Eleves.Remove(eleve);
+        foreach (var plan in choisie.Plans) plan.Places.RemoveAll(p => p.EleveId == eleve.Id);
+    }
 
     private string Actif(string nom) => onglet == nom ? "actif" : "";
 
@@ -179,6 +282,7 @@
             message = $"Import impossible : {ex.Message}";
         }
         nbImports++;
+        nouvelleClasse = false; // fermé seulement après la lecture du fichier
     }
 
     private void Enregistrer()

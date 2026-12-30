@@ -1,7 +1,11 @@
 body { margin: 0; font-family: "Segoe UI", sans-serif; color: #111; background: white; }
 .appli { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: 100vh; }
 .cote { display: flex; flex-direction: column; gap: .6rem; padding: 1.2rem; border-right: 1px solid #222; overflow-y: auto; box-sizing: border-box; }
-.par-dessus { position: fixed; inset: 0 auto 0 0; width: 220px; background: white; z-index: 5; }
+.bloque { opacity: .4; }
+.panneau { display: flex; flex-direction: column; gap: .5rem; width: 190px; flex-shrink: 0; max-height: 72vh; overflow-y: auto; }
+.panneau input { width: 100%; box-sizing: border-box; }
+.panneau h3 { margin: .5rem 0 0; }
+.apercu { width: 78px; height: 100px; object-fit: cover; }
 main { overflow: auto; padding: 1.2rem 2rem; }
 header { display: flex; gap: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #222; flex-wrap: wrap; }
 button, .bouton { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .6rem 1.2rem; border: 0; border-radius: 99px; background: #f2f2f2; font: inherit; cursor: pointer; flex-shrink: 0; }

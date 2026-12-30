@@ -16,9 +16,15 @@ public class Eleve
     {
         FormatNom.Prenom => Prenom,
         FormatNom.PrenomNom => $"{Prenom} {Nom}",
-        FormatNom.Nom => Nom,
+        FormatNom.Nom => Nom.Length > 0 ? Nom : Prenom,
         _ => NomCourt
     };
+
+    // Silhouette affichée quand l'élève n'a pas de photo
+    private const string Silhouette = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 76'%3E%3Crect width='60' height='76' fill='%23eee'/%3E%3Ccircle cx='30' cy='28' r='14' fill='%23bbb'/%3E%3Cpath d='M6 76c0-36 48-36 48 0' fill='%23bbb'/%3E%3C/svg%3E";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Image => Photo ?? Silhouette;
 
     public string NomCourt => Nom.Length > 0 ? $"{Prenom} {Nom[0]}." : Prenom;
 }
