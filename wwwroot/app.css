@@ -40,7 +40,7 @@ legend { text-decoration: underline; }
 .cadre { position: relative; flex: 1; min-width: 0; }
 .coin { position: absolute; top: .4rem; z-index: 3; }
 .coin.gauche { left: .4rem; }
-.coin.droite { right: 1.2rem; }
+.coin.droite { right: .4rem; }
 .defilement { overflow: auto; max-height: 72vh; }
 .affichage { display: flex; flex-direction: column; gap: .8rem; width: 210px; flex-shrink: 0; }
 .affichage h3 { text-align: center; text-decoration: underline; font-weight: normal; margin: 0; }
@@ -60,3 +60,14 @@ legend { text-decoration: underline; }
 .popup { background: white; border-radius: 14px; padding: 1.5rem; width: min(30rem, 90vw); max-height: 85vh; overflow: auto; }
 .popup label { display: block; margin-bottom: .6rem; }
 .popup .barre { justify-content: flex-end; margin: 0; }
+table { border-collapse: collapse; width: 100%; margin-top: .8rem; }
+th, td { border: 1px solid #999; padding: .3rem; vertical-align: top; }
+th { background: #f2f2f2; font-weight: 600; }
+th input { width: 4rem; }
+td textarea { width: 100%; min-height: 3.5rem; box-sizing: border-box; border: 0; font: inherit; resize: vertical; }
+td input[type=number] { width: 4rem; }
+.plus { width: 100%; border-radius: 0 0 10px 10px; }
+.large { display: flex; flex-direction: column; margin-bottom: .8rem; }
+.case { width: 100%; min-height: 3rem; border-radius: 6px; flex-shrink: 1; }
+.ligne { border-bottom: 1px solid #ddd; padding: .5rem 0; }
+.ligne strong { flex: 1; }

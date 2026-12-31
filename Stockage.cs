@@ -26,6 +26,20 @@ public class Stockage
         File.Move(_fichier + ".tmp", _fichier, overwrite: true);
     }
 
+    private string FichierEvaluations => Path.Combine(Path.GetDirectoryName(_fichier)!, "evaluations.json");
+
+    public List<Evaluation> ChargerEvaluations() =>
+        File.Exists(FichierEvaluations)
+            ? JsonSerializer.Deserialize<List<Evaluation>>(File.ReadAllText(FichierEvaluations), Options) ?? new()
+            : new();
+
+    public void EnregistrerEvaluations(List<Evaluation> evaluations)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_fichier)!);
+        File.WriteAllText(FichierEvaluations + ".tmp", JsonSerializer.Serialize(evaluations, Options));
+        File.Move(FichierEvaluations + ".tmp", FichierEvaluations, overwrite: true);
+    }
+
     // 1re étape : comparer le fichier à l'existant, sans rien modifier
     public Import Analyser(List<Classe> classes, string json)
     {

@@ -10,6 +10,7 @@ public class Eleve
     public string TexteOriginal { get; set; } = ""; // sert à reconnaître l'élève au réimport
     public string? Photo { get; set; }              // data:image/...;base64,...
     public Genre Genre { get; set; }
+    public Dictionary<Guid, Dictionary<Guid, string>> Notes { get; set; } = new(); // évaluation -> critère -> niveau
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public string Afficher(FormatNom format) => format switch

@@ -1,0 +1,251 @@
+@using System.Globalization
+@using System.Text.Json
+
+@if (brouillon is not null)
+{
+    <div class="barre">
+        <label>Titre <input @bind="brouillon.Titre" /></label>
+        <label>Niveau
+            <select @bind="brouillon.Niveau">
+                @foreach (var n in Classe.Niveaux) { <option value="@n">@n</option> }
+            </select>
+        </label>
+    </div>
+    <label class="large">Compétence visée (facultatif) <input @bind="brouillon.Competence" /></label>
+    <div class="barre">
+        @foreach (var a in brouillon.Acquisitions)
+        {
+            <label title="@a.Nom">
+                <input type="checkbox" checked="@a.Coche" @onchange="() => { a.Coche = !a.Coche; brouillon.Renumeroter(); }" />
+                @a.Code (@a.Nom)
+            </label>
+        }
+    </div>
+    <label><input type="checkbox" @bind="brouillon.AvecDescription" /> Ajouter une description aux critères</label>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Critère</th>
+                @if (brouillon.AvecDescription) { <th>Description</th> }
+                @foreach (var a in brouillon.Cochees)
+                {
+                    <th>@a.Nom <input type="number" step="0.5" min="0" @bind="a.Points" aria-label="Points pour @a.Nom" /></th>
+                }
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in brouillon.Criteres)
+            {
+                <tr @key="c">
+                    <td>
+                        <textarea @bind="c.Nom" aria-label="Critère"></textarea>
+                        <label>Coef. × <input type="number" step="0.5" min="0.5" @bind="c.Coefficient" /></label>
+                    </td>
+                    @if (brouillon.AvecDescription) { <td><textarea @bind="c.Description" aria-label="Description"></textarea></td> }
+                    @foreach (var a in brouillon.Cochees)
+                    {
+                        <td><textarea value="@c.Textes.GetValueOrDefault(a.Code)" aria-label="@a.Nom"
+                                      @onchange="e => c.Textes[a.Code] = (string)e.Value!"></textarea></td>
+                    }
+                    <td><button title="Supprimer ce critère" @onclick="() => brouillon.Criteres.Remove(c)">×</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <button class="plus" title="Ajouter un critère" @onclick="() => brouillon.Criteres.Add(new Critere())">+</button>
+
+    <p><strong>Évaluation sur @Nombre(brouillon.Maximum)</strong></p>
+    @if (evaluations.Any(x => x.Id == brouillon.Id))
+    {
+        <p>Modifier les points ou les coefficients recalcule les notes déjà saisies.</p>
+    }
+    <p role="alert">@erreur</p>
+    <div class="barre">
+        <button @onclick="Fermer"><Icone Nom="close" /> Annuler</button>
+        <button class="actif" @onclick="Confirmer"><Icone Nom="check_circle" /> Confirmer</button>
+    </div>
+}
+else if (courante is not null)
+{
+    <button @onclick="() => courante = null">← Retour</button>
+    <h2>@courante.Titre</h2>
+    @if (courante.Competence != "") { <p>@courante.Competence</p> }
+
+    <div class="barre">
+        <input type="search" placeholder="Rechercher un élève" @bind="recherche" @bind:event="oninput" />
+        <label><input type="checkbox" @bind="plusieurs" /> Noter plusieurs élèves à la fois</label>
+        @if (plusieurs) { <button @onclick="() => choisis = Classe.Eleves.ToList()">Toute la classe</button> }
+    </div>
+    <div class="barre">
+        @foreach (var eleve in Propositions)
+        {
+            <button @onclick="() => Choisir(eleve)">@eleve.Afficher(FormatNom.PrenomNom)</button>
+        }
+    </div>
+    <div class="barre">
+        @foreach (var eleve in choisis)
+        {
+            <button class="actif" title="Retirer de la sélection" @onclick="() => choisis.Remove(eleve)">
+                @eleve.Afficher(FormatNom.PrenomNom) : @Note(eleve) ×
+            </button>
+        }
+    </div>
+
+    @if (choisis.Count > 0)
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Critère</th>
+                    @if (courante.AvecDescription) { <th>Description</th> }
+                    @foreach (var a in courante.Cochees) { <th>@a.Nom = @Nombre(a.Points)</th> }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in courante.Criteres)
+                {
+                    <tr>
+                        <td>@c.Nom @(c.Coefficient != 1 ? $"(×{Nombre(c.Coefficient)})" : "")</td>
+                        @if (courante.AvecDescription) { <td>@c.Description</td> }
+                        @foreach (var a in courante.Cochees)
+                        {
+                            var coche = Coche(c, a);
+                            <td>
+                                <button class="case @(coche ? "actif" : "")" aria-pressed="@(coche ? "true" : "false")"
+                                        @onclick="() => Cocher(c, a)">@(coche ? "✓ " : "")@c.Textes.GetValueOrDefault(a.Code)</button>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <h3>Notes de la classe</h3>
+    <div class="barre">
+        @foreach (var eleve in Classe.Eleves.OrderBy(e => e.TexteOriginal))
+        {
+            <button @onclick="() => Choisir(eleve)">@eleve.NomCourt : @Note(eleve)</button>
+        }
+    </div>
+}
+else
+{
+    <button @onclick="() => Ouvrir(Evaluation.Nouvelle(Classe.Niveau))"><Icone Nom="note_add" /> Nouvelle évaluation</button>
+    var duNiveau = evaluations.Where(x => x.Niveau == Classe.Niveau).ToList();
+    if (duNiveau.Count == 0)
+    {
+        <p class="vide">Aucune évaluation pour le moment</p>
+    }
+    foreach (var evaluation in duNiveau)
+    {
+        <div class="barre ligne">
+            <strong>@evaluation.Titre</strong>
+            <button class="actif" @onclick="() => Evaluer(evaluation)">Évaluer les élèves</button>
+            <button @onclick="() => Ouvrir(evaluation)"><Icone Nom="edit" /> Modifier</button>
+            <button class="danger" @onclick="() => aSupprimer = evaluation"><Icone Nom="delete_forever" /> Supprimer</button>
+        </div>
+    }
+}
+
+@if (aSupprimer is not null)
+{
+    <Popup Titre="@($"Supprimer « {aSupprimer.Titre} » ?")" TexteOk="Supprimer" Danger="true" Ok="Supprimer" Annuler="() => aSupprimer = null">
+        <p>L’évaluation et ses notes seront effacées pour toutes les classes.</p>
+    </Popup>
+}
+
+@code {
+    [Parameter, EditorRequired] public Classe Classe { get; set; } = default!;
+    [Parameter, EditorRequired] public List<Classe> Classes { get; set; } = default!;
+    [Parameter] public EventCallback<bool> EnEdition { get; set; }
+    [Inject] Stockage Stockage { get; set; } = default!;
+
+    private List<Evaluation> evaluations = new();
+    private Evaluation? brouillon, courante, aSupprimer;
+    private List<Eleve> choisis = new();
+    private string recherche = "", erreur = "";
+    private bool plusieurs;
+
+    protected override void OnInitialized() => evaluations = Stockage.ChargerEvaluations();
+
+    private static string Nombre(double n) => n.ToString("0.##");
+
+    private string Note(Eleve eleve)
+    {
+        var (points, evalues) = courante!.Noter(eleve);
+        if (evalues == 0) return "non évalué";
+        var suite = evalues < courante.Criteres.Count ? " (incomplet)" : "";
+        return $"{Nombre(points)} / {Nombre(courante.Maximum)}{suite}";
+    }
+
+    // On travaille sur une copie : « Annuler » ne change rien
+    private async Task Ouvrir(Evaluation e)
+    {
+        brouillon = JsonSerializer.Deserialize<Evaluation>(JsonSerializer.Serialize(e));
+        erreur = "";
+        await EnEdition.InvokeAsync(true);
+    }
+
+    private async Task Fermer()
+    {
+        brouillon = null;
+        await EnEdition.InvokeAsync(false);
+    }
+
+    private async Task Confirmer()
+    {
+        var b = brouillon!;
+        if (string.IsNullOrWhiteSpace(b.Titre) || b.Cochees.Count() < 2 || b.Criteres.Count == 0
+            || b.Criteres.Any(c => string.IsNullOrWhiteSpace(c.Nom) || c.Coefficient <= 0))
+        {
+            erreur = "Il faut un titre, deux niveaux cochés, et un nom et un coefficient positif pour chaque critère.";
+            return;
+        }
+        var i = evaluations.FindIndex(x => x.Id == b.Id);
+        if (i < 0) evaluations.Add(b); else evaluations[i] = b;
+        Stockage.EnregistrerEvaluations(evaluations);
+        await Fermer();
+    }
+
+    private void Supprimer()
+    {
+        evaluations.Remove(aSupprimer!);
+        Stockage.EnregistrerEvaluations(evaluations);
+        foreach (var eleve in Classes.SelectMany(c => c.Eleves)) eleve.Notes.Remove(aSupprimer!.Id);
+        Stockage.Enregistrer(Classes);
+        aSupprimer = null;
+    }
+
+    private void Evaluer(Evaluation e) => (courante, recherche, choisis) = (e, "", new());
+
+    // Recherche sans tenir compte des accents ni des majuscules
+    private IEnumerable<Eleve> Propositions => recherche.Trim() == ""
+        ? Enumerable.Empty<Eleve>()
+        : Classe.Eleves.Where(e => CultureInfo.CurrentCulture.CompareInfo.IndexOf(
+            e.Afficher(FormatNom.PrenomNom), recherche.Trim(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0).Take(8);
+
+    private void Choisir(Eleve eleve)
+    {
+        if (!plusieurs) choisis.Clear(); // évite de noter l'élève précédent par erreur
+        if (!choisis.Contains(eleve)) choisis.Add(eleve);
+        recherche = "";
+    }
+
+    private bool Coche(Critere c, Acquisition a) => choisis.All(e =>
+        e.Notes.TryGetValue(courante!.Id, out var n) && n.TryGetValue(c.Id, out var code) && code == a.Code);
+
+    // Un second clic décoche. La sauvegarde est automatique.
+    private void Cocher(Critere c, Acquisition a)
+    {
+        var retirer = Coche(c, a);
+        foreach (var eleve in choisis)
+        {
+            if (!eleve.Notes.TryGetValue(courante!.Id, out var notes)) eleve.Notes[courante.Id] = notes = new();
+            if (retirer) notes.Remove(c.Id); else notes[c.Id] = a.Code;
+        }
+        Stockage.Enregistrer(Classes);
+    }
+}

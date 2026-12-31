@@ -68,6 +68,12 @@ else
     </aside>
         }
         <div class="cadre">
+            <div class="defilement">
+            <div class="salle @(glisse is null ? "" : "depot")"
+                 style="width:@(Actuel.Largeur)px; height:@(Actuel.Hauteur)px; --e:@Actuel.Taille"
+                 @ondragover:preventDefault @ondrop:preventDefault @ondrop="Deposer"
+                 @onpointermove="Deplacer" @onpointerup="Lacher" @onpointerleave="Lacher">
+                <div class="tableau @(vueProf ? "bas" : "haut")">Tableau</div>
             @if (edition)
             {
                 <button class="rond coin gauche" title="@(parGroupe ? "Déplacement par groupe" : "Déplacement par élève")" @onclick="() => parGroupe = !parGroupe">
@@ -75,12 +81,6 @@ else
                 </button>
             }
             <button class="rond coin droite" title="@(vueProf ? "Voir côté élèves" : "Voir côté professeur")" aria-label="Changer de point de vue" @onclick="() => vueProf = !vueProf"><Icone Nom="rotate_left" /></button>
-            <div class="defilement">
-            <div class="salle @(glisse is null ? "" : "depot")"
-                 style="width:@(Actuel.Largeur)px; height:@(Actuel.Hauteur)px; --e:@Actuel.Taille"
-                 @ondragover:preventDefault @ondrop:preventDefault @ondrop="Deposer"
-                 @onpointermove="Deplacer" @onpointerup="Lacher" @onpointerleave="Lacher">
-                <div class="tableau @(vueProf ? "bas" : "haut")">Tableau</div>
                 @if (edition && parGroupe)
                 {
                     foreach (var courbe in Actuel.Courbes)
