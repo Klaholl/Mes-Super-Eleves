@@ -123,23 +123,16 @@ else if (courante is not null)
         </table>
     }
 
-    <h3>Notes de la classe</h3>
-    <div class="barre">
-        @foreach (var eleve in Classe.Eleves.OrderBy(e => e.TexteOriginal))
-        {
-            <button @onclick="() => Choisir(eleve)">@eleve.NomCourt : @Note(eleve)</button>
-        }
-    </div>
+    <TableauNotes Classe="Classe" Evaluations="DuNiveau" Choisir="Choisir" />
 }
 else
 {
     <button @onclick="() => Ouvrir(Evaluation.Nouvelle(Classe.Niveau))"><Icone Nom="note_add" /> Nouvelle évaluation</button>
-    var duNiveau = evaluations.Where(x => x.Niveau == Classe.Niveau).ToList();
-    if (duNiveau.Count == 0)
+    if (DuNiveau.Count == 0)
     {
         <p class="vide">Aucune évaluation pour le moment</p>
     }
-    foreach (var evaluation in duNiveau)
+    foreach (var evaluation in DuNiveau)
     {
         <div class="barre ligne">
             <strong>@evaluation.Titre</strong>
@@ -148,6 +141,11 @@ else
             <button class="danger" @onclick="() => aSupprimer = evaluation"><Icone Nom="delete_forever" /> Supprimer</button>
         </div>
     }
+}
+
+@if (brouillon is null && courante is null)
+{
+    <TableauNotes Classe="Classe" Evaluations="DuNiveau" />
 }
 
 @if (aSupprimer is not null)
@@ -170,6 +168,8 @@ else
     private bool plusieurs;
 
     protected override void OnInitialized() => evaluations = Stockage.ChargerEvaluations();
+
+    private List<Evaluation> DuNiveau => evaluations.Where(x => x.Niveau == Classe.Niveau).ToList();
 
     private static string Nombre(double n) => n.ToString("0.##");
 

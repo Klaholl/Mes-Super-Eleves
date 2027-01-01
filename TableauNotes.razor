@@ -1,0 +1,46 @@
+<h3>Notes de la classe</h3>
+@if (Evaluations.Count > 0)
+{
+    <div class="notes">
+        <table>
+            <thead>
+                <tr>
+                    <th>Élève</th>
+                    @foreach (var ev in Evaluations)
+                    {
+                        <th>@ev.Titre<br />/ @ev.Maximum.ToString("0.##")</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var eleve in Classe.Eleves.OrderBy(e => e.TexteOriginal))
+                {
+                    <tr @key="eleve">
+                        <th>
+                            @if (Choisir.HasDelegate)
+                            {
+                                <button @onclick="() => Choisir.InvokeAsync(eleve)">@eleve.Afficher(FormatNom.PrenomNom)</button>
+                            }
+                            else
+                            {
+                                @eleve.Afficher(FormatNom.PrenomNom)
+                            }
+                        </th>
+                        @foreach (var ev in Evaluations)
+                        {
+                            var (points, evalues) = ev.Noter(eleve);
+                            <td>@(evalues == 0 ? "—" : points.ToString("0.##") + (evalues < ev.Criteres.Count ? " *" : ""))</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p>— non évalué · * évaluation incomplète</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public Classe Classe { get; set; } = default!;
+    [Parameter, EditorRequired] public List<Evaluation> Evaluations { get; set; } = default!;
+    [Parameter] public EventCallback<Eleve> Choisir { get; set; }
+}

@@ -71,3 +71,8 @@ td input[type=number] { width: 4rem; }
 .case { width: 100%; min-height: 3rem; border-radius: 6px; flex-shrink: 1; }
 .ligne { border-bottom: 1px solid #ddd; padding: .5rem 0; }
 .ligne strong { flex: 1; }
+.notes { overflow: auto; max-height: 70vh; }
+.notes td { text-align: center; }
+.notes tbody th { position: sticky; left: 0; text-align: left; white-space: nowrap; }
+.notes thead th { position: sticky; top: 0; }
+.notes thead th:first-child { left: 0; z-index: 1; }
